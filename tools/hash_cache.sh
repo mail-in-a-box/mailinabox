@@ -3,7 +3,7 @@
 # used throughout the setup
 ##########################
 
-source ../setup/functions.sh # load our functions
+source setup/functions.sh # load our functions
 
 function wget_verify_all {
     URL=$1
@@ -49,44 +49,74 @@ function wget_verify_all {
     echo
 }
 
-# How to search these arrays using a version number
-function get_nextcloud_version_hashes {
-    VERSION=$1
-
-    for index in "${!array_name[@]}"; do
-        if [[ "${array_name[$index]}" == "$VERSION" ]]; then
-            echo "Found '$VERSION'"
-            echo "$index"
-        fi
-    done
-
-    # Now that we have the index number, we would just search each array
-    # using the index, and pass the hashes back by setting a global variable
-    #
-
-
-    ## NEXTCLOUD_HASHES=$($hash_array)
-}
+####
+# ADDING NEW VERSIONS
+# * The setup for all manually installed version of applications require:
+#   * version number
+#   * hash of downloaded compressed application files
+#   * url of where it is downloaded
+# * To ensure setup files are not modified directly, we have pulled these applications
+#   into this hash_cache.sh file, which supports hash testing for SHA1 and SHA256
+# * When you want to add a new version of an application, you need to perform the following:
+#   * Grab the new version number, matching the syntax of the applications' version arrays
+#     * Add the version number to the [application_version] array
+#     * Copy the sha1 and sha256 hash of the current version, and add a new line with the same hash
+#     * Update comments, indicating the new version number
+#   * Uncomment the Testing Block of the application
+#   * 'cd' to the mailinabox folder
+#   * 'tools/hash_cache.sh' to run the file
+#   * The testing block will download and check the computed hash of the downloaded file
+#   * Update the sha1 and sha256 application arrays
+#   * Retest
+#   * Submit a PR
+#     * PRs will only be accepted when two other people get 'OKs' & there are no compatibility issues
+#       with the new version
+####
+# NEXTCLOUD
+# * Nextcloud is a little more unique but essentially here are the rules:
+#   * Nextcloud MAJOR versions need at MINIMUM two minor version after the initial release
+#     to ensure most bugs have been worked out
+#   * If we are adding a new MAJOR version, it will require a new entry in the array
+#     * ALL nextcloud related arrays also need a new entry
+#     * 'nextcloud_latest_minor_version' is reset to one entry
+#     * Nextcloud core needs nextcloud apps that are compatible with the new version
+#     * Nextcloud needs its PHP version verified
+#       * To ensure we don't fall behind again, the PHP module WILL be
+#         the recommended PHP version or better
+#   * If we are adding a new MINOR version, you will update BOTH arrays
+#     * Add an entry to 'nextcloud_latest_minor_version'
+#     * Update the 'nextcloud_version' array to this new version
+#   * Rerun the Testing Blocks to ensure ALL hashes are valid
+#   * Submit a PR
+#     * PRs will only be accepted when two other people get 'OKs' & there are no compatibility issues
+#       with the new version
+####
 
 ## Roundcube
 #
-declare -a roundcube_version=("1.6.20" "1.7.5")
+declare -a roundcube_version=("1.6.20" "1.7.5" "1.7.7")
 
 declare -a roundcube_hash_sha1=("15c70410af3071219aae209ba89e2ff1dacb1ab5" # 1.6.20
     "396b2fa0153bf6b4a8ab99f136b27e16d9f74e57" # 1.7.5
+    "396b2fa0153bf6b4a8ab99f136b27e16d9f74e57" # 1.7.7
 )
 
 declare -a roundcube_hash_sha256=("46919c70c85609b57038903c4ecc4e1d7fa4e14c535fe5b14192d778dcd4a1ee" # 1.6.20
     "93a66c94e3efff7db93187c1c9d7f35546647a3e1e7b9327cc87911564edf9d1" # 1.7.5
+    "93a66c94e3efff7db93187c1c9d7f35546647a3e1e7b9327cc87911564edf9d1" # 1.7.7
 )
 
 ## CardDAV plugin for Roundcube
 #
-declare -a carddav_version=("4.4.3")
+declare -a carddav_version=("4.4.3" "5.1.5")
 
-declare -a carddav_hash_sha1=("74f8ba7aee33e78beb9de07f7f44b81f6071b644") # 4.4.3
+declare -a carddav_hash_sha1=("74f8ba7aee33e78beb9de07f7f44b81f6071b644" # 4.4.3
+    "74f8ba7aee33e78beb9de07f7f44b81f6071b644" # 5.1.5
+)
 
-declare -a carddav_hash_sha256=("fd36e97f6dd88fa13cec16a6423ea02596a9ac4d11002f19b3eced52feaffdf2") # 4.4.3
+declare -a carddav_hash_sha256=("fd36e97f6dd88fa13cec16a6423ea02596a9ac4d11002f19b3eced52feaffdf2" # 4.4.3
+    "fd36e97f6dd88fa13cec16a6423ea02596a9ac4d11002f19b3eced52feaffdf2" # 5.1.5
+)
 
 ## jQuery
 #
@@ -121,7 +151,26 @@ declare -a zpush_hash_sha256=("7a8e0094adf216521ee491078f78e709cd68257d05a868b39
 # (more upfront work, but better reusability in the long run)
 #
 # Currently 15 versions (updated as of 10/26/2026) (only version 32 and above will ever change past this date)
-declare -a nextcloud_version=("21.0.7" "22.2.6" "23.0.12" "24.0.12" "25.0.7" "26.0.13" "27.1.11" "28.0.14" "29.0.16" "30.0.17" "31.0.14" "32.0.15" "33.0.10" "34.0.5" "35.0.2")
+declare -a nextcloud_version=("21.0.7" "22.2.6" "23.0.12" "24.0.12" "25.0.7" "26.0.13" "27.1.11" "28.0.14" "29.0.16" "30.0.17" "31.0.14" "32.0.15" "33.0.10" "34.0.5" "35.0.3")
+
+# PHP Version Compatible with Nextcloud Version
+declare -a nextcloud_php_version=("8.0" # 21.0.7
+    "8.0" # 22.2.6
+    "8.0" # 23.0.12
+    "8.0" # 24.0.12
+    "8.0" # 25.0.7
+    "8.0" # 26.0.13
+    "8.2" # 27.1.11
+    "8.2" # 28.0.14
+    "8.2" # 29.0.16
+    "8.2" # 30.0.17
+    "8.2" # 31.0.14
+    "8.2" # 32.0.15
+    "8.2" # 33.0.10
+    "8.2" # 34.0.5
+    "8.5" # 35.0.3
+)
+
 # sha1 values
 declare -a nextcloud_hash_sha1=("f5c7079c5b56ce1e301c6a27c0d975d608bb01c9" # 21.0.7
     "9d39741f051a8da42ff7df46ceef2653a1dc70d9" # 22.2.6
@@ -137,7 +186,7 @@ declare -a nextcloud_hash_sha1=("f5c7079c5b56ce1e301c6a27c0d975d608bb01c9" # 21.
     "f13d45819bf2ec3fe83c9c3078324144eff45568" # 32.0.15
     "debd92e9249192368108975433035e7b647563d9" # 33.0.10
     "dd2998ea28f8951cecab5e0e40eb44652686fa04" # 34.0.5
-    "73b0fedd3c6c48c5ab26d8105cd8a928f9f8ca5e" # 35.0.2
+    "5bf2871443fb90a83aa720ab3754ce31a9082f63" # 35.0.3
 )
 # sha256 values
 declare -a nextcloud_hash_sha256=("2be2c2eebe42b41fdbb53e82b1dffc82d3324baeff1ce5392de0fd804052404f" # 21.0.7
@@ -154,8 +203,24 @@ declare -a nextcloud_hash_sha256=("2be2c2eebe42b41fdbb53e82b1dffc82d3324baeff1ce
       "33e7adbe81c1ad0be61123a0fadc63ae2e392759f0c2557e008863eb69c6453d" # 32.0.15
       "ff602a1f1ba202f2137f10eecd201d3e80c5d94fd17ab984c688fb1bcb290645" # 33.0.10
       "d077fdca3dc78ef60b5bbc51182f2a1737aa01e2044d6c23f4e7b72146f5239a" # 34.0.5
-      "2f1dcec6a7cdab70346e80a823ccaaa2001a6085013d9f2ae0a2606fa38c2835" # 35.0.2
+      "d4c926f3523fb3ef9bb89ee78111d5305ffa400d03b346c2a7b0308f7db1e222" # 35.0.3
 )
+
+## Nextcloud latest release, minor versions
+# For updating to the latest minor version of the latest major version of Nextcloud
+
+# Currently 15 versions (updated as of 10/26/2026) (only version 32 and above will ever change past this date)
+declare -a nextcloud_latest_minor_version=("35.0.2" "35.0.3")
+
+# sha1 values
+declare -a nextcloud_latest_minor_hash_sha1=("73b0fedd3c6c48c5ab26d8105cd8a928f9f8ca5e" # 35.0.2
+    "5bf2871443fb90a83aa720ab3754ce31a9082f63" # 35.0.3
+)
+# sha256 values
+declare -a nextcloud_latest_minor_hash_sha256=("2f1dcec6a7cdab70346e80a823ccaaa2001a6085013d9f2ae0a2606fa38c2835" # 35.0.2
+      "d4c926f3523fb3ef9bb89ee78111d5305ffa400d03b346c2a7b0308f7db1e222" # 35.0.3
+)
+
 
 ## Nextcloud Contacts
 # Compatibility sheet:
@@ -178,7 +243,7 @@ declare -a nextcloud_contacts_hash_sha1=("f318636decb3b7276c1e63a06de61dcb10f04b
     "ee13e775ae9567dd8454d0d4a3e4393878658f6a" # 32.0.15 / 8.3.21
     "9539f80acbdf9a9dd3f3a7006939b785c8bafe18" # 33.0.10 / 8.9.2
     "9539f80acbdf9a9dd3f3a7006939b785c8bafe18" # 34.0.5 / 8.9.2
-    "9539f80acbdf9a9dd3f3a7006939b785c8bafe18" # 35.0.2 / 8.9.2
+    "9539f80acbdf9a9dd3f3a7006939b785c8bafe18" # 35.0.3 / 8.9.2
 )
 # sha256 values
 declare -a nextcloud_contacts_hash_sha256=("c72f1d934d7546a59ead3dd57804aadf3c3092cf91e9b53d3610ff16aa50df73" # 21.0.7 / 4.2.5
@@ -195,7 +260,7 @@ declare -a nextcloud_contacts_hash_sha256=("c72f1d934d7546a59ead3dd57804aadf3c30
       "45d12ff526515ce5efc52d8e0d42bd3446a66b9a423ee4eb92ebd44a6b5974c3" # 32.0.15 / 8.3.21
       "92f7c79c411273045ed6346f6988c05af673c3170a3adaba91a15066b8dce7c5" # 33.0.10 / 8.9.2
       "92f7c79c411273045ed6346f6988c05af673c3170a3adaba91a15066b8dce7c5" # 34.0.5 / 8.9.2
-      "92f7c79c411273045ed6346f6988c05af673c3170a3adaba91a15066b8dce7c5" # 35.0.2 / 8.9.2
+      "92f7c79c411273045ed6346f6988c05af673c3170a3adaba91a15066b8dce7c5" # 35.0.3 / 8.9.2
 )
 
 ## Nextcloud Calendar
@@ -219,7 +284,7 @@ declare -a nextcloud_calendar_hash_sha1=("2bbb534d95fe1e0a7368ca3a7c10d6374705a6
     "587cba617e9557d6963ad651272e673dc0dfd4ba" # 32.0.15 / 6.6.4
     "587cba617e9557d6963ad651272e673dc0dfd4ba" # 33.0.10 / 6.6.4
     "587cba617e9557d6963ad651272e673dc0dfd4ba" # 34.0.5 / 6.6.4
-    "587cba617e9557d6963ad651272e673dc0dfd4ba" # 35.0.2 / 6.6.4
+    "587cba617e9557d6963ad651272e673dc0dfd4ba" # 35.0.3 / 6.6.4
 )
 # sha256 values
 declare -a nextcloud_calendar_hash_sha256=("f7d7ee968d03ee4950c99f02a4c9afacb58fac2b0e97ef3b2b56bbbe6a5aceca" # 21.0.7 / 3.3.3
@@ -236,7 +301,7 @@ declare -a nextcloud_calendar_hash_sha256=("f7d7ee968d03ee4950c99f02a4c9afacb58f
       "0557b6b5852a467cf3f746e59d56478d227f78bf7a66357b30dfc10cae4c7e3c" # 32.0.15 / 6.6.4
       "0557b6b5852a467cf3f746e59d56478d227f78bf7a66357b30dfc10cae4c7e3c" # 33.0.10 / 6.6.4
       "0557b6b5852a467cf3f746e59d56478d227f78bf7a66357b30dfc10cae4c7e3c" # 34.0.5 / 6.6.4
-      "0557b6b5852a467cf3f746e59d56478d227f78bf7a66357b30dfc10cae4c7e3c" # 35.0.2 / 6.6.4
+      "0557b6b5852a467cf3f746e59d56478d227f78bf7a66357b30dfc10cae4c7e3c" # 35.0.3 / 6.6.4
 )
 
 ## Nextcloud user_external
@@ -260,7 +325,7 @@ declare -a nextcloud_user_external_hash_sha1=("6e5afe7f36f398f864bfdce9cad72200e
     "214497dd8691f279ba3740797c565310f0793054" # 32.0.15 / 4.0.0
     "214497dd8691f279ba3740797c565310f0793054" # 33.0.10 / 4.0.0
     "214497dd8691f279ba3740797c565310f0793054" # 34.0.5 / 4.0.0
-    "214497dd8691f279ba3740797c565310f0793054" # 35.0.2 / 4.0.0
+    "214497dd8691f279ba3740797c565310f0793054" # 35.0.3 / 4.0.0
 )
 # sha256 values
 declare -a nextcloud_user_external_hash_sha256=("79d400c05737ea3512faf0ab77411dd5da9c830341e59b1a98b86775c92acf19" # 21.0.7 / 2.1.0
@@ -277,7 +342,7 @@ declare -a nextcloud_user_external_hash_sha256=("79d400c05737ea3512faf0ab77411dd
       "f1f98c577bd02177fe74e9199f8e50d0c288ffa94bb50a227101a5ba0633c529" # 32.0.15 / 4.0.0
       "f1f98c577bd02177fe74e9199f8e50d0c288ffa94bb50a227101a5ba0633c529" # 33.0.10 / 4.0.0
       "f1f98c577bd02177fe74e9199f8e50d0c288ffa94bb50a227101a5ba0633c529" # 34.0.5 / 4.0.0
-      "f1f98c577bd02177fe74e9199f8e50d0c288ffa94bb50a227101a5ba0633c529" # 35.0.2 / 4.0.0
+      "f1f98c577bd02177fe74e9199f8e50d0c288ffa94bb50a227101a5ba0633c529" # 35.0.3 / 4.0.0
 )
 
 #########
@@ -324,6 +389,13 @@ declare -a nextcloud_user_external_hash_sha256=("79d400c05737ea3512faf0ab77411dd
 #    echo "Testing Nextcloud Server SHAs for version" "${nextcloud_version[$i]}"
 #    wget_verify_all "https://download.nextcloud.com/server/releases/nextcloud-${nextcloud_version[$i]}.zip" "${nextcloud_hash_sha1[$i]}" "${nextcloud_hash_sha256[$i]}" /tmp/nextcloud-${nextcloud_version[$i]}.zip "false" "false"
 #    rm -f /tmp/nextcloud-${nextcloud_version[$i]}.zip
+#done
+
+# Nextcloud Latest Minor Server Version
+#for i in "${!nextcloud_latest_minor_version[@]}"; do
+#    echo "Testing Nextcloud Server SHAs for version" "${nextcloud_latest_minor_version[$i]}"
+#    wget_verify_all "https://download.nextcloud.com/server/releases/nextcloud-${nextcloud_latest_minor_version[$i]}.zip" "${nextcloud_latest_minor_hash_sha1[$i]}" "${nextcloud_latest_minor_hash_sha256[$i]}" /tmp/nextcloud-${nextcloud_latest_minor_version[$i]}.zip "false" "false"
+#    rm -f /tmp/nextcloud-${nextcloud_latest_minor_version[$i]}.zip
 #done
 
 # Nextcloud Contacts App
