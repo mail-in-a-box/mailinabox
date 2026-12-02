@@ -139,6 +139,9 @@ if [ ! -d /usr/local/lib/owncloud/ ] || [[ ! ${CURRENT_NEXTCLOUD_VER} == ${CURRE
 		if [ -e "$STORAGE_ROOT/owncloud/config.php" ]; then
 			# Remove the read-onlyness of the config, which is needed for migrations, especially for v24
 			sed -i -e '/config_is_read_only/d' "$STORAGE_ROOT/owncloud/config.php"
+
+			# Remove the timezone field, as tzdata-formatted timezones are no longer supported on Ubuntu 26.04
+			sed -i -e '/logtimezone/d' "$STORAGE_ROOT/owncloud/config.php"
 		fi
 
         # Experiemental support for upgrading could be added, since our PPA still pushes updates to PHP 5.6 && PHP 7.4
@@ -622,7 +625,7 @@ fi
 
 # Disable default apps that we don't support
 sudo -u www-data \
-	php"$PHP_VER" --define apc.enable_cli=1 /usr/local/lib/owncloud/occ app:disable photos dashboard activity \
+	php"$PHP_VER" --define apc.enable_cli=1 /usr/local/lib/owncloud/occ app:disable photos dashboard activity office circles \
 	| (grep -v "No such app enabled" || /bin/true)
 
 echo "----- disabled unsupported apps"
