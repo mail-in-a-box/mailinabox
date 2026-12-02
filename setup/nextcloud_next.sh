@@ -81,16 +81,16 @@ if [ -f "$STORAGE_ROOT/owncloud/config.php" ]; then
             CURRENT_NEXTCLOUD_INDEX=$version
 
             # If already on the latest major version, how many minor upgrades are needed
-            if [[ "${CURRENT_NEXTCLOUD_VER}" == ${nextcloud_version[-1]}]]; then
+            if [[ "${CURRENT_NEXTCLOUD_VER}" == ${nextcloud_version[-1]} ]]; then
                 # Loop through all minor versions
                 for minor_version in "${!nextcloud_latest_minor_version[@]}"; do
 
                     # Finds the version it currently is
-                    if [[ "${CURRENT_NEXTCLOUD_VER}" == ${nextcloud_latest_minor_version[$minor_version]}]]; then
+                    if [[ "${CURRENT_NEXTCLOUD_VER}" == ${nextcloud_latest_minor_version[$minor_version]} ]]; then
 
                         # Checks if what it found, happens to also be the latest minor version
                         # If it IS, we are fully updated
-                        if [[ "${CURRENT_NEXTCLOUD_VER}" == ${nextcloud_latest_minor_version[-1]}]]; then
+                        if [[ "${CURRENT_NEXTCLOUD_VER}" == ${nextcloud_latest_minor_version[-1]} ]]; then
                             echo "----------"
                             echo "Your Nextcloud is already fully updated"
                             echo "----------"

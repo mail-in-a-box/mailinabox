@@ -146,7 +146,7 @@ tools/editconf.py /etc/postfix/main.cf \
 	smtpd_tls_exclude_ciphers=aNULL,RC4 \
 	tls_preempt_cipherlist=no \
 	tls_eecdh_auto_curves="X25519MLKEM768 X25519 prime256v1 secp384r1" \
-	tls_ffdhe_auto_groups = \
+	tls_ffdhe_auto_groups="" \
 	smtpd_tls_received_header=yes
 
 # For ports 465/587 (via the 'mandatory' settings):

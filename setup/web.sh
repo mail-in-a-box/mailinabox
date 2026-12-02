@@ -51,7 +51,7 @@ tools/editconf.py /etc/php/"$PHP_VER"/fpm/php.ini -c ';' \
 
 # Set PHPs default charset to UTF-8, since we use it. See #367.
 tools/editconf.py /etc/php/"$PHP_VER"/fpm/php.ini -c ';' \
-        default_charset="UTF-8"
+    default_charset="UTF-8"
 
 # Configure the path environment for php-fpm
 tools/editconf.py /etc/php/"$PHP_VER"/fpm/pool.d/www.conf -c ';' \
