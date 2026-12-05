@@ -379,8 +379,10 @@ def dns_set_record(qname, rtype="A"):
 			if rtype in {"A", "AAAA"} and value == "":
 				value = request.environ.get("HTTP_X_FORWARDED_FOR") # normally REMOTE_ADDR but we're behind nginx as a reverse proxy
 
-			# Cannot add empty records.
-			if value == '':
+			# A record must have a value. The exception is a TXT record,
+			# which can hold an empty string. Only POST accepts the empty
+			# value. A PUT with no value would replace the existing records.
+			if value == '' and not (rtype == "TXT" and request.method == "POST"):
 				return ("No value for the record provided.", 400)
 
 			if request.method == "POST":

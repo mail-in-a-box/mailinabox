@@ -517,7 +517,8 @@ $TTL 86400          ; default time to live
 				s = s.replace('"', '\\"') # escape quotes
 				s = '"' + s + '"' # wrap in quotes
 				v2 += s + " "
-			value = v2
+			# Write an empty TXT value as "".
+			value = v2 or '""'
 		zone += value + "\n"
 
 	# Append a stable hash of DNSSEC signing keys in a comment.
