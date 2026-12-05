@@ -908,6 +908,13 @@ def set_custom_dns_record(qname, rtype, value, action, env):
 			msg = "Invalid name."
 			raise ValueError(msg)
 
+		# The value goes into the zone file. A line break in the value would
+		# start a new line there, and each line is a record. So do not accept
+		# control characters.
+		if re.search(r"[\x00-\x1f\x7f]", value):
+			msg = "The value must not contain control characters."
+			raise ValueError(msg)
+
 		if rtype in {"A", "AAAA"}:
 			if value != "local": # "local" is a special flag for us
 				v = ipaddress.ip_address(value) # raises a ValueError if there's a problem
