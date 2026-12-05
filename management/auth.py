@@ -6,6 +6,7 @@ from expiringdict import ExpiringDict
 import utils
 from mailconfig import get_mail_password, get_mail_user_privileges
 from mfa import get_hash_mfa_state, validate_auth_mfa
+from dns_update import get_custom_dns_api_token_record
 
 DEFAULT_KEY_PATH   = '/var/lib/mailinabox/api.key'
 DEFAULT_AUTH_REALM = 'Mail-in-a-Box Management Server'
@@ -76,6 +77,12 @@ class AuthService:
 		elif password.strip() == "":
 			msg = "Enter a password."
 			raise ValueError(msg)
+
+		# The password can be an API token for a custom DNS record. Then grant
+		# access to that record only. A token does not belong to a user, and it
+		# cannot log in to the control panel.
+		elif not login_only and (dns_record := get_custom_dns_api_token_record(password, env)):
+			return (None, [("dns-record", *dns_record)])
 
 		else:
 			# The user is trying to log in with a username and a password

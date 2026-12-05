@@ -64,8 +64,13 @@ def authorized_personnel_only(viewfunc):
 			# Authentication failed.
 			error = str(e)
 
+		# An API token for a custom DNS record comes as a tuple, not as a string,
+		# so it cannot be the same as a privilege of a user. A token can only
+		# call the views marked with allows_dns_api_token.
+		request.dns_api_token_record = next((p[1:] for p in privs if isinstance(p, tuple) and p[0] == "dns-record"), None)
+
 		# Authorized to access an API view?
-		if "admin" in privs:
+		if "admin" in privs or (request.dns_api_token_record and getattr(viewfunc, "allows_dns_api_token", False)):
 			# Store the email address of the logged in user so it can be accessed
 			# from the API methods that affect the calling user.
 			request.user_email = email
@@ -100,6 +105,13 @@ def authorized_personnel_only(viewfunc):
 			})+"\n", status=status, mimetype='application/json', headers=headers)
 
 	return newview
+
+# Decorator that marks a view as open to API tokens for custom DNS records.
+# Put it below authorized_personnel_only. If request.dns_api_token_record
+# is set, the view must grant access to that record only.
+def allows_dns_api_token(viewfunc):
+	viewfunc.allows_dns_api_token = True
+	return viewfunc
 
 @app.errorhandler(401)
 def unauthorized(error):
@@ -281,9 +293,15 @@ def mail_domains():
 
 @app.route('/dns/zones')
 @authorized_personnel_only
+@allows_dns_api_token
 def dns_zones():
 	from dns_update import get_dns_zones
-	return json_response([z[0] for z in get_dns_zones(env)])
+	zones = [z[0] for z in get_dns_zones(env)]
+	if request.dns_api_token_record:
+		# An API token sees only the zone of its record.
+		qname = request.dns_api_token_record[0]
+		zones = [z for z in zones if qname == z or qname.endswith("." + z)]
+	return json_response(zones)
 
 @app.route('/dns/update', methods=['POST'])
 @authorized_personnel_only
@@ -311,10 +329,16 @@ def dns_set_secondary_nameserver():
 
 @app.route('/dns/custom')
 @authorized_personnel_only
+@allows_dns_api_token
 def dns_get_records(qname=None, rtype=None):
+	# An API token grants access to its record only.
+	if request.dns_api_token_record and request.dns_api_token_record != (qname, rtype):
+		return ("This API token does not grant access to this name and record type.", 403)
+
 	# Get the current set of custom DNS records.
-	from dns_update import get_custom_dns_config, get_dns_zones
+	from dns_update import get_custom_dns_config, get_custom_dns_api_tokens, get_dns_zones
 	records = get_custom_dns_config(env, only_real_records=True)
+	api_tokens = get_custom_dns_api_tokens(env)
 
 	# Filter per the arguments for the more complex GET routes below.
 	records = [r for r in records
@@ -327,6 +351,8 @@ def dns_get_records(qname=None, rtype=None):
                 "qname": r[0],
                 "rtype": r[1],
                 "value": r[2],
+		# The first characters of the record's API token, if it has one.
+		"token": api_tokens.get((r[0], r[1]), "").partition(":")[0],
 		"sort-order": { },
         } for r in records ]
 
@@ -360,11 +386,16 @@ def dns_get_records(qname=None, rtype=None):
 @app.route('/dns/custom/<qname>', methods=['GET', 'POST', 'PUT', 'DELETE'])
 @app.route('/dns/custom/<qname>/<rtype>', methods=['GET', 'POST', 'PUT', 'DELETE'])
 @authorized_personnel_only
+@allows_dns_api_token
 def dns_set_record(qname, rtype="A"):
 	from dns_update import do_dns_update, set_custom_dns_record
 	try:
 		# Normalize.
 		rtype = rtype.upper()
+
+		# An API token grants access to its record only.
+		if request.dns_api_token_record and request.dns_api_token_record != (qname, rtype):
+			return ("This API token does not grant access to this name and record type.", 403)
 
 		# Read the record value from the request BODY, which must be
 		# ASCII-only. Not used with GET.
@@ -408,6 +439,16 @@ def dns_set_record(qname, rtype="A"):
 			return do_dns_update(env) or "Something isn't right."
 		return "OK"
 
+	except ValueError as e:
+		return (str(e), 400)
+
+@app.route('/dns/custom/<qname>/<rtype>/token', methods=['POST', 'DELETE'])
+@authorized_personnel_only
+def dns_set_record_api_token(qname, rtype):
+	# Generates (POST) or revokes (DELETE) the API token of a custom DNS record.
+	from dns_update import set_custom_dns_api_token
+	try:
+		return set_custom_dns_api_token(qname, rtype, env, revoke=(request.method == "DELETE")) or "OK"
 	except ValueError as e:
 		return (str(e), 400)
 

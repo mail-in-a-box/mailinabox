@@ -4,7 +4,7 @@
 # and mail aliases and restarts nsd.
 ########################################################################
 
-import sys, os, os.path, datetime, re, hashlib, base64
+import sys, os, os.path, datetime, re, hashlib, hmac, secrets, base64
 import ipaddress
 import rtyaml
 import dns.resolver
@@ -810,7 +810,7 @@ def get_custom_dns_config(env, only_real_records=False):
 		return [ ]
 
 	for qname, value in custom_dns.items():
-		if qname == "_secondary_nameserver" and only_real_records: continue # skip fake record
+		if qname in {"_secondary_nameserver", "_api_tokens"} and only_real_records: continue # skip fake records
 
 		# Short form. Mapping a domain name to a string is short-hand
 		# for creating A records.
@@ -839,7 +839,8 @@ def filter_custom_records(domain, custom_dns_iter):
 	for qname, rtype, value in custom_dns_iter:
 		# We don't count the secondary nameserver config (if present) as a record - that would just be
 		# confusing to users. Instead it is accessed/manipulated directly via (get/set)_custom_dns_config.
-		if qname == "_secondary_nameserver": continue
+		# The same goes for API tokens.
+		if qname in {"_secondary_nameserver", "_api_tokens"}: continue
 
 		# Is this record for the domain or one of its subdomains?
 		# If `domain` is None, return records for all domains.
@@ -858,6 +859,12 @@ def write_custom_dns_config(config, env):
 	# nice dictionary format for storage on disk.
 	from collections import OrderedDict
 	config = list(config)
+
+	# Remove API tokens whose record or zone is gone.
+	if any(rec[0] == "_api_tokens" for rec in config):
+		api_tokens = get_custom_dns_api_tokens(env, config)
+		config = [rec for rec in config if rec[0] != "_api_tokens" or tuple(rec[1].split(" ")) in api_tokens]
+
 	dns = OrderedDict()
 	seen_qnames = set()
 
@@ -984,6 +991,55 @@ def set_custom_dns_record(qname, rtype, value, action, env):
 		# serialize & save
 		write_custom_dns_config(newconfig, env)
 	return made_change
+
+def get_custom_dns_api_tokens(env, config=None):
+	# An API token grants access to one custom DNS record, which is a pair of
+	# qname and rtype. custom.yaml stores the tokens under the fake qname
+	# "_api_tokens". The key is "qname rtype". The value is the first
+	# characters of the token, a colon, and the hash of the token. The control
+	# panel shows the first characters so that the user can recognize a token.
+	#
+	# Returns a dict from (qname, rtype) to that value. A token is valid only
+	# while its record has a value and is in a zone that this box hosts.
+	#
+	# Only A, AAAA and TXT records can have a token. The box validates their
+	# values or puts them in quotes, so a token cannot break the zone file.
+	if config is None:
+		config = list(get_custom_dns_config(env))
+	tokens = [(tuple(key.split(" ")), value) for qname, key, value in config if qname == "_api_tokens"]
+	if not tokens:
+		return { }
+	zones = [zone for zone, _fn in get_dns_zones(env)]
+	records = {
+		(qname, rtype) for qname, rtype, _value in config
+		if any(qname == zone or qname.endswith("." + zone) for zone in zones) }
+	return { record: value for record, value in tokens if record in records and record[1] in {"A", "AAAA", "TXT"} }
+
+def get_custom_dns_api_token_record(token, env):
+	# Returns the (qname, rtype) of the record that the API token grants
+	# access to. Returns None if the token is not valid.
+	token_hash = hashlib.sha256(token.encode("utf8")).hexdigest()
+	for record, value in get_custom_dns_api_tokens(env).items():
+		if hmac.compare_digest(value.partition(":")[2], token_hash):
+			return record
+	return None
+
+def set_custom_dns_api_token(qname, rtype, env, revoke=False):
+	# Generates an API token for a custom DNS record, or revokes the token.
+	# A new token replaces the old token of that record. Returns the new
+	# token. The box stores only its hash, so it cannot show the token again.
+	rtype = rtype.upper()
+	key = f"{qname} {rtype}"
+	config = [rec for rec in get_custom_dns_config(env) if rec[0:2] != ("_api_tokens", key)]
+	token = None
+	if not revoke:
+		token = secrets.token_hex(32)
+		config.append(("_api_tokens", key, token[0:5] + ":" + hashlib.sha256(token.encode("utf8")).hexdigest()))
+		if (qname, rtype) not in get_custom_dns_api_tokens(env, config):
+			msg = "API tokens can only be generated for existing custom A, AAAA and TXT records."
+			raise ValueError(msg)
+	write_custom_dns_config(config, env)
+	return token
 
 ########################################################################
 
