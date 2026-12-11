@@ -27,8 +27,7 @@ source /etc/mailinabox.conf # load global vars
 # Show a status line if we are going to take any action in this file.
 if  [ ! -f /usr/bin/openssl ] \
  || [ ! -f "$STORAGE_ROOT/ssl/ssl_private_key.pem" ] \
- || [ ! -f "$STORAGE_ROOT/ssl/ssl_certificate.pem" ] \
- || [ ! -f "$STORAGE_ROOT/ssl/dh2048.pem" ]; then
+ || [ ! -f "$STORAGE_ROOT/ssl/ssl_certificate.pem" ]; then
 	echo "Creating initial SSL certificate and perfect forward secrecy Diffie-Hellman parameters..."
 fi
 
@@ -63,7 +62,7 @@ mkdir -p "$STORAGE_ROOT/ssl"
 if [ ! -f "$STORAGE_ROOT/ssl/ssl_private_key.pem" ]; then
 	# Set the umask so the key file is never world-readable.
 	(umask 077; hide_output \
-		openssl genrsa -out "$STORAGE_ROOT/ssl/ssl_private_key.pem" 2048)
+		openssl genrsa -out "$STORAGE_ROOT/ssl/ssl_private_key.pem" 3072)
 fi
 
 # Generate a self-signed SSL certificate because things like nginx, dovecot,
@@ -88,13 +87,6 @@ if [ ! -f "$STORAGE_ROOT/ssl/ssl_certificate.pem" ]; then
 	# Symlink the certificate into the system certificate path, so system services
 	# can find it.
 	ln -s "$CERT" "$STORAGE_ROOT/ssl/ssl_certificate.pem"
-fi
-
-# Generate some Diffie-Hellman cipher bits.
-# openssl's default bit length for this is 1024 bits, but we'll create
-# 2048 bits of bits per the latest recommendations.
-if [ ! -f "$STORAGE_ROOT/ssl/dh2048.pem" ]; then
-	openssl dhparam -out "$STORAGE_ROOT/ssl/dh2048.pem" 2048
 fi
 
 # Cleanup expired SSL certificates from $STORAGE_ROOT/ssl daily

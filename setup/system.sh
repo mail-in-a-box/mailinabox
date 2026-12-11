@@ -104,22 +104,48 @@ if [ ! -f /usr/bin/add-apt-repository ]; then
 fi
 
 # Ensure the universe repository is enabled since some of our packages
-# come from there and minimal Ubuntu installs may have it turned off.
+# come from there and minimal Ubuntu installs may have it turned off
+echo "Enabling universe repository"
 hide_output add-apt-repository -y universe
 
 # Install the duplicity PPA.
+echo "Enabling duplicity repository"
 hide_output add-apt-repository -y ppa:duplicity-team/duplicity-release-git
 
-# Stock PHP is now 8.1, but we're transitioning through 8.0 because
-# of Nextcloud.
-hide_output add-apt-repository --y ppa:ondrej/php
+# Stock PHP is now 8.5 (and we use the shipped version via Ubuntu)
+# These are for used for Nextcloud database upgrades
+echo "Enabling sury php repository"
+hide_output apt-get update --allow-releaseinfo-change
+apt_install lsb-release ca-certificates curl
+hide_output curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+hide_output dpkg -i /tmp/debsuryorg-archive-keyring.deb
+hide_output sh -c 'echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list'
 
-# ### Update Packages
+# To have MiaB use Ubuntu's php8.5, and use sury for older php versions
+# (used for Nextcloud database migrations), pin the sury packages for php8.5* to a lower priority
+cat > /etc/apt/preferences.d/php.pref << "EOF";
+Package: php8.5*
+Pin: release o=deb.sury.org,a=resolute,n=resolute,c=main,b=amd64
+Pin-Priority: 10
+EOF
+
+# Code for dovecot 2.4.5 repository change
+# * Provisioned here for ease of testing
+# * Migration pushed to future update
+#
+# echo "Enabling dovecot repository"
+# hide_output curl https://repo.dovecot.org/DOVECOT-REPO-GPG-2.4 | gpg --dearmor -o /usr/share/keyrings/dovecot.gpg
+# cat > /etc/apt/sources.list.d/dovecot.sources <<EOF;
+# Types: deb
+# URIs: https://repo.dovecot.org/ce-2.4-latest/ubuntu/resolute
+# Suites: resolute
+# Components: main
+# Signed-By: /usr/share/keyrings/dovecot.gpg
+# EOF
 
 # Update system packages to make sure we have the latest upstream versions
 # of things from Ubuntu, as well as the directory of packages provide by the
 # PPAs so we can install those packages later.
-# --allow-releaseinfo-change is added because ppa:ondrej/php changed its Label.
 
 echo "Updating system packages..."
 hide_output apt-get update --allow-releaseinfo-change
@@ -137,7 +163,6 @@ apt_get_quiet autoremove
 #
 # * unattended-upgrades: Apt tool to install security updates automatically.
 # * cron: Runs background processes periodically.
-# * ntp: keeps the system time correct
 # * fail2ban: scans log files for repeated failed login attempts and blocks the remote IP at the firewall
 # * netcat-openbsd: `nc` command line networking tool
 # * git: we install some things directly from github
@@ -148,9 +173,9 @@ apt_get_quiet autoremove
 
 echo "Installing system packages..."
 apt_install python3 python3-dev python3-pip python3-setuptools \
-	netcat-openbsd wget curl git sudo coreutils bc file \
+	netcat-openbsd wget git sudo coreutils bc file \
 	pollinate openssh-client unzip \
-	unattended-upgrades cron ntp fail2ban rsyslog
+	unattended-upgrades cron fail2ban rsyslog
 
 # ### Suppress Upgrade Prompts
 # When Ubuntu 20 comes out, we don't want users to be prompted to upgrade,
@@ -242,16 +267,16 @@ dd if=/dev/random of=/dev/urandom bs=1 count=32 2> /dev/null
 
 # This is supposedly sufficient. But because we're not sure if hardware entropy
 # is really any good on virtualized systems, we'll also seed from Ubuntu's
-# pollinate servers:
+# pollinate servers, using the pollinate user:
 
-pollinate  -q -r
+sudo -u pollinate /usr/bin/pollinate -q -r
 
 # Between these two, we really ought to be all set.
 
 # We need an ssh key to store backups via rsync, if it doesn't exist create one
 if [ ! -f /root/.ssh/id_rsa_miab ]; then
 	echo 'Creating SSH key for backup…'
-	ssh-keygen -t rsa -b 2048 -a 100 -f /root/.ssh/id_rsa_miab -N '' -q
+	ssh-keygen -t rsa -b 3072 -a 100 -f /root/.ssh/id_rsa_miab -N '' -q
 fi
 
 # ### Package maintenance

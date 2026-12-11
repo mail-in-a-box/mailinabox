@@ -30,6 +30,19 @@ rm -f /etc/nginx/nginx-ssl.conf # we used to put it here
 sed "s#STORAGE_ROOT#$STORAGE_ROOT#" \
 	conf/nginx-ssl.conf > /etc/nginx/conf.d/ssl.conf
 
+# Fix for updated Nextcloud Contacts app
+# Adds support for mjs Javascript files
+sed "s#STORAGE_ROOT#$STORAGE_ROOT#" \
+	conf/nginx-types.conf > /etc/nginx/conf.d/types.conf
+
+# Fix for edge-case scenario:
+# 1. User deploys new box
+# 2. User issues ssl certificates
+# 3. tools/web_update generates the local.conf files
+# 4. User recovers miab backup onto new box
+# 5. nginx fails to start, due to old local.conf citing .pem files that no longer exist
+rm -f /etc/nginx/conf.d/local.conf # this is okay, because at the end of setup/start.sh, we run tools/web_update that regenerates local.conf
+
 # Fix some nginx defaults.
 #
 # The server_names_hash_bucket_size seems to prevent long domain names!
@@ -51,7 +64,7 @@ tools/editconf.py /etc/php/"$PHP_VER"/fpm/php.ini -c ';' \
 
 # Set PHPs default charset to UTF-8, since we use it. See #367.
 tools/editconf.py /etc/php/"$PHP_VER"/fpm/php.ini -c ';' \
-        default_charset="UTF-8"
+    default_charset="UTF-8"
 
 # Configure the path environment for php-fpm
 tools/editconf.py /etc/php/"$PHP_VER"/fpm/pool.d/www.conf -c ';' \
