@@ -112,7 +112,12 @@ hide_output add-apt-repository -y ppa:duplicity-team/duplicity-release-git
 
 # Stock PHP is now 8.1, but we're transitioning through 8.0 because
 # of Nextcloud.
-hide_output add-apt-repository --y ppa:ondrej/php
+hide_output add-apt-repository --remove -y ppa:ondrej/php
+
+hide_output gpg --no-default-keyring --keyring /usr/share/keyrings/debsuryorg-archive-keyring.gpg --keyserver hkps://keyserver.ubuntu.com --recv 15058500a0235d97f5d10063b188e2b695bd4743
+cat > /etc/apt/sources.list.d/php.list <<EOF;
+deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ jammy main
+EOF
 
 # ### Update Packages
 
