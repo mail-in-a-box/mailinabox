@@ -409,26 +409,6 @@ echo
 echo "Configuring Nextcloud"
 echo
 
-
-# ----- START PATCH -----
-# ONLY FOR NEXTCLOUD 35
-# If you are here, you should be on the latest version of Nextcloud
-####
-# temporary patch for user_external app
-# manually bump info.xml to 35, allowing user_external to be used in Nextcloud 35
-# Remove when https://github.com/nextcloud/user_external is bumped for Nextcloud 35
-####
-
-echo "----- implementing temporary patch"
-
-apt_install xmlstarlet
-
-xmlstarlet ed -L -u 'info/dependencies/nextcloud[@min-version="31"]/@max-version' -v '35' /usr/local/lib/owncloud/apps/user_external/appinfo/info.xml
-
-# ----- END PATCH -----
-####
-
-
 # Setup Nextcloud if the Nextcloud database does not yet exist. Running setup when
 # the database does exist wipes the database and user data.
 if [ ! -f "$STORAGE_ROOT/owncloud/owncloud.db" ]; then
