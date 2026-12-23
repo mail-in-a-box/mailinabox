@@ -365,7 +365,7 @@ if [ ! -d /usr/local/lib/owncloud/ ] || [[ ! ${CURRENT_NEXTCLOUD_VER} == ${CURRE
 
         # Install Nextcloud major versions in a loop, until we are updated
         # Then install the latest minor version if it isn't the same
-        if [ ! ${CURRENT_NEXTCLOUD_VER} == ${CURRENT_NEXTCLOUD_MAJOR_VERSION} ]; then
+        if [ ! ${CURRENT_NEXTCLOUD_VER:0:2} == ${CURRENT_NEXTCLOUD_MAJOR_VERSION:0:2} ]; then
             # By setting the $version to CURRENT_NEXTCLOUD_INDEX=$version, we can pull every hash needed
             # for each installation, from the hash_cache.sh arrays
 
@@ -636,7 +636,7 @@ EOF
 
 echo "---------- NEXTCLOUD UPGRADE COMPLETE ----------"
 echo
-echo "cleaning unused php modules"
+echo "----- checking for unused php modules"
 
 # Search and remove unused php modules
 for version in "${!nextcloud_php_version[@]}"; do
@@ -649,6 +649,7 @@ for version in "${!nextcloud_php_version[@]}"; do
 
         # is it installed
         if [ "$PHP_PACKAGE" == "$PHP_CHECK" ]; then
+            echo "----- removing unused php modules"
             hide_output apt-get purge -y php"${nextcloud_php_version[$version]}"-cli php"${nextcloud_php_version[$version]}"-sqlite3 \
                         php"${nextcloud_php_version[$version]}"-apcu php"${nextcloud_php_version[$version]}"-xml \
                         php"${nextcloud_php_version[$version]}"-gd php"${nextcloud_php_version[$version]}"-zip \
