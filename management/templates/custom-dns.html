@@ -50,6 +50,14 @@
       <div id="customdnsTypeHint" class="text-info" style="margin-top: .5em"></div>
     </div>
   </div>
+  <div class="form-group" id="customdnsTokenGroup">
+    <div class="col-sm-offset-1 col-sm-10">
+      <div class="checkbox">
+        <label><input type="checkbox" id="customdnsToken"> Generate Management API Token (for Dynamic DNS, ACME challenge, etc.)</label>
+      </div>
+      <div class="text-info" style="margin-top: .5em">A client can use the token in place of an administrator&rsquo;s password with the Custom DNS API described below. The token works only for the records with this name and type. The control panel shows the token only once. A new token replaces the previous one. If you delete the last record with this name and type, you also revoke the token. For the ACME DNS challenge (e.g. Let&rsquo;s Encrypt), add a <code>TXT</code> record with an empty value. Enter <code>_acme-challenge</code> as the name for the domain itself, or <code>_acme-challenge.www</code> for the subdomain <code>www</code>.</div>
+    </div>
+  </div>
   <div class="form-group">
     <div class="col-sm-offset-1 col-sm-11">
       <button type="submit" class="btn btn-primary">Set Record</button>
@@ -135,7 +143,7 @@
 <th scope="col"> Parameter</th> <th scope="col"> Value</th>
 </tr></thead>
 <tr><td>email</td> <td>The email address of any administrative user here.</td></tr>
-<tr><td>password</td> <td>That user&rsquo;s password.</td></tr>
+<tr><td>password</td> <td>That user&rsquo;s password, or a Management API Token generated above for the <code>qname</code> and <code>rtype</code>. With a token, <code>email</code> can be any value.</td></tr>
 <tr><td>qname</td> <td>The fully qualified domain name for the record you are trying to set. It must be one of the domain names or a subdomain of one of the domain names hosted on this box. (Add mail users or aliases to add new domains.)</td></tr>
 <tr><td>rtype</td> <td>The resource type. Defaults to <code>A</code> if omitted. Possible values: <code>A</code> (an IPv4 address), <code>AAAA</code> (an IPv6 address), <code>TXT</code> (a text string), <code>CNAME</code> (an alias, which is a fully qualified domain name &mdash; don&rsquo;t forget the final period), <code>MX</code>, <code>SRV</code>, <code>SSHFP</code>, <code>CAA</code> or <code>NS</code>.</td></tr>
 <tr><td>value</td> <td>For PUT, POST, and DELETE, the record&rsquo;s value. If the <code>rtype</code> is <code>A</code> or <code>AAAA</code> and <code>value</code> is empty or omitted, the IPv4 or IPv6 address of the remote host is used (be sure to use the <code>-4</code> or <code>-6</code> options to curl). This is handy for dynamic DNS!</td></tr>
@@ -232,8 +240,42 @@ function show_current_custom_dns_update_after_sort() {
         tr.append($('<td class="long"/>').text(data[i].qname));
         tr.append($('<td/>').text(data[i].rtype));
         tr.append($('<td class="long" style="max-width: 40em"/>').text(data[i].value));
-        tr.append($('<td>[<a href="#" onclick="return delete_custom_dns_record(this)">delete</a>]</td>'));
+        tr.append($('<td style="text-align: right; white-space: nowrap">[<a href="#" onclick="return delete_custom_dns_record(this)">delete</a>]</td>'));
+        if (data[i].token) {
+          var token = $('<span><br>API token <code></code>&hellip; [<a href="#" onclick="return revoke_custom_dns_token(this)">revoke</a>]</span>');
+          token.find('code').text(data[i].token);
+          tr.find('td:last').append(token);
+        }
       }
+}
+
+function generate_custom_dns_token(qname, rtype) {
+  api(
+    "/dns/custom/" + qname + "/" + rtype + "/token",
+    "POST",
+    "",
+    function(token) {
+      var msg = $("<div><p>This is the token for the <span></span> records for <b></b>. It will not be shown again.</p> <pre></pre></div>");
+      msg.find("span").text(rtype);
+      msg.find("b").text(qname);
+      msg.find("pre").text(token);
+      show_modal_error("Management API Token", msg);
+      show_current_custom_dns();
+    },
+    function(err) {
+      show_modal_error("Management API Token (Error)", $("<pre/>").text(err));
+    });
+}
+
+function revoke_custom_dns_token(elem) {
+  var qname = $(elem).parents('tr').attr('data-qname');
+  var rtype = $(elem).parents('tr').attr('data-rtype');
+  api(
+    "/dns/custom/" + qname + "/" + rtype + "/token",
+    "DELETE",
+    "",
+    function() { show_current_custom_dns(); });
+  return false;
 }
 
 function delete_custom_dns_record(elem) {
@@ -262,7 +304,10 @@ function do_set_secondary_dns() {
 }
 
 function do_set_custom_dns(qname, rtype, value, method) {
+  var generate_token = false;
   if (!qname) {
+    generate_token = $('#customdnsToken').prop('checked');
+    $('#customdnsToken').prop('checked', false);
     if ($('#customdnsQname').val() != '')
       qname = $('#customdnsQname').val() + '.' + $('#customdnsZone').val();
     else
@@ -278,7 +323,10 @@ function do_set_custom_dns(qname, rtype, value, method) {
     value,
     function(data) {
       if (data == "") return; // nothing updated
-      show_modal_error("Custom DNS", $("<pre/>").text(data));
+      if (generate_token)
+        generate_custom_dns_token(qname, rtype);
+      else
+        show_modal_error("Custom DNS", $("<pre/>").text(data));
       show_current_custom_dns();
     },
     function(err) {
@@ -288,5 +336,10 @@ function do_set_custom_dns(qname, rtype, value, method) {
 
 function show_customdns_rtype_hint() {
   $('#customdnsTypeHint').text($("#customdnsType").find('option:selected').attr('data-hint'));
+
+  // API tokens are only available for these record types.
+  var can_have_token = ["A", "AAAA", "TXT"].indexOf($("#customdnsType").val()) != -1;
+  $('#customdnsTokenGroup').toggle(can_have_token);
+  if (!can_have_token) $('#customdnsToken').prop('checked', false);
 }
 </script>

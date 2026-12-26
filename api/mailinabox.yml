@@ -902,7 +902,7 @@ paths:
       tags:
         - DNS
       summary: Add DNS custom record
-      description: Adds a custom DNS record for the specified query name and type.
+      description: Adds a custom DNS record for the specified query name and type. A TXT record can have an empty value.
       operationId: addDnsCustomRecord
       requestBody:
         $ref: '#/components/requestBodies/DNSCustomRecordRequest'
@@ -1000,6 +1000,89 @@ paths:
               schema:
                 type: string
                 example: badhostname is not a domain name or a subdomain of a domain name managed by this box
+        403:
+          description: Forbidden
+          content:
+            text/html:
+              schema:
+                type: string
+  /dns/custom/{qname}/{rtype}/token:
+    parameters:
+      - in: path
+        name: qname
+        schema:
+          $ref: '#/components/schemas/Hostname'
+        required: true
+        description: DNS record query name
+      - in: path
+        name: rtype
+        schema:
+          type: string
+          enum:
+            - A
+            - AAAA
+            - TXT
+        required: true
+        description: Record type
+    post:
+      tags:
+        - DNS
+      summary: Generate Management API Token for DNS custom record
+      description: |
+        Generates a Management API Token for the custom records with the
+        specified query name and type. The record must exist. A new token
+        replaces the old token of the record. The response is the only
+        time the token is shown.
+
+        Only an administrator can call this operation. A Management API
+        Token cannot.
+      operationId: addDnsCustomRecordToken
+      x-codeSamples:
+        - lang: curl
+          source: |
+            curl -X POST "https://{host}/admin/dns/custom/<qname>/<rtype>/token" \
+              -u "<email>:<password>"
+      responses:
+        200:
+          description: Successful operation
+          content:
+            text/html:
+              schema:
+                type: string
+                description: The new token.
+              example: 3f6c2b0e9d1a4c7785e2f0a1b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6
+        400:
+          description: Bad request
+          content:
+            text/html:
+              schema:
+                type: string
+                example: API tokens can only be generated for existing custom A, AAAA and TXT records.
+        403:
+          description: Forbidden
+          content:
+            text/html:
+              schema:
+                type: string
+    delete:
+      tags:
+        - DNS
+      summary: Revoke Management API Token for DNS custom record
+      description: Revokes the Management API Token of the custom records with the specified query name and type.
+      operationId: removeDnsCustomRecordToken
+      x-codeSamples:
+        - lang: curl
+          source: |
+            curl -X DELETE "https://{host}/admin/dns/custom/<qname>/<rtype>/token" \
+              -u "<email>:<password>"
+      responses:
+        200:
+          description: Successful operation
+          content:
+            text/html:
+              schema:
+                type: string
+              example: OK
         403:
           description: Forbidden
           content:
@@ -1826,6 +1909,14 @@ components:
         password, or the `api_key` returned from the `login` operation.
 
         When using `curl`, you can supply user credentials using the `-u` or `--user` parameter.
+
+        A custom A, AAAA or TXT record can have a Management API Token.
+        An administrator generates the token in the control panel or with
+        the `/dns/custom/{qname}/{rtype}/token` operation. Supply the token
+        as the `password`. The `username` can have any value. A token grants
+        access only to the `/dns/custom/{qname}/{rtype}` operations of its
+        record and to `/dns/zones`, which then returns only the zone of the
+        record. Use a token for dynamic DNS or for the ACME DNS challenge.
   requestBodies:
     DNSCustomRecordRequest:
       required: true
@@ -2091,6 +2182,10 @@ components:
         value:
           type: string
           example: 10 example.com.
+        token:
+          type: string
+          example: 3f6c2
+          description: The first characters of the Management API Token of the record. Empty if the record has no token.
       description: Custom DNS record detail detail.
     DNSCustomRecordsResponse:
       type: array
